@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GEO Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    html, body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    .card {
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.75rem; /* rounded-xl */
+      box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); /* shadow-sm */
+    }
+  </style>
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <!-- Input Section -->
+  <section id="inputSection" class="max-w-5xl mx-auto px-4 py-12">
+    <div class="text-center mb-8">
+      <h1 class="text-4xl font-extrabold tracking-tight">GEO Analyzer</h1>
+      <p class="text-gray-600 mt-3">Evaluate a page's Content, Authority, and Technical signals. Get instant insights and an AI action plan.</p>
+    </div>
+    <div class="card p-4">
+      <div class="flex flex-col gap-3 md:flex-row">
+        <input id="urlInput" type="url" placeholder="https://example.com/article" class="flex-1 rounded-lg border-gray-300 focus:ring-2 focus:ring-indigo-500 px-4 py-3" />
+        <button onclick="startAnalysis()" class="inline-flex items-center justify-center rounded-lg bg-indigo-600 text-white font-semibold px-6 py-3 hover:bg-indigo-700">Analyze</button>
+      </div>
+      <div class="mt-3 text-sm text-gray-500">Tip: Include the full URL with https://</div>
+    </div>
+  </section>
+
+  <!-- Loading Section -->
+  <section id="loadingSection" class="hidden max-w-5xl mx-auto px-4 py-12">
+    <div class="card p-10 flex flex-col items-center gap-4">
+      <div class="h-10 w-10 rounded-full border-4 border-indigo-200 border-t-indigo-600 animate-spin"></div>
+      <p class="text-gray-700">Analyzing your page… This takes ~5–15 seconds.</p>
+    </div>
+  </section>
+
+  <!-- Report Section -->
+  <section id="reportSection" class="hidden max-w-6xl mx-auto px-4 py-10">
+    <div class="mb-6">
+      <h2 class="text-2xl font-bold">Report for <span id="reportUrl" class="text-indigo-700"></span></h2>
+    </div>
+
+    <!-- Overall Score & Insights -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div class="card p-6 lg:col-span-1 flex items-center justify-center">
+        <div class="w-full max-w-xs">
+          <canvas id="overallChart" height="260"></canvas>
+        </div>
+      </div>
+      <div class="lg:col-span-2 grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase text-green-700">Top Strength</div>
+          <div id="topStrengthLabel" class="text-lg font-bold mt-1">—</div>
+          <div id="topStrengthDesc" class="text-sm text-gray-600 mt-2">—</div>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase text-rose-700">Top Weakness</div>
+          <div id="topWeaknessLabel" class="text-lg font-bold mt-1">—</div>
+          <div id="topWeaknessDesc" class="text-sm text-gray-600 mt-2">—</div>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase text-indigo-700">Top Priority</div>
+          <div id="topPriorityLabel" class="text-lg font-bold mt-1">—</div>
+          <div id="topPriorityDesc" class="text-sm text-gray-600 mt-2">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Action Plan -->
+    <div class="card p-6 mb-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h3 class="text-xl font-bold">AI Action Plan</h3>
+          <p class="text-gray-600 text-sm">Generate a prioritized checklist tailored to your scores using Gemini.</p>
+        </div>
+        <div class="flex gap-2 items-center">
+          <input id="geminiKey" type="password" placeholder="Gemini API Key" class="rounded-lg border-gray-300 px-3 py-2 w-64" />
+          <button id="aiBtn" onclick="generateAIPlan()" class="rounded-lg bg-indigo-600 text-white font-semibold px-5 py-2.5 hover:bg-indigo-700">✨ Generate AI Action Plan</button>
+        </div>
+      </div>
+      <div id="aiLoading" class="hidden mt-5 flex items-center gap-3 text-gray-700">
+        <div class="h-5 w-5 rounded-full border-2 border-indigo-200 border-t-indigo-600 animate-spin"></div>
+        <span>Generating plan…</span>
+      </div>
+      <div id="aiResult" class="mt-5 prose max-w-none"></div>
+    </div>
+
+    <!-- Detailed Report -->
+    <div class="mb-4">
+      <h3 class="text-xl font-bold">Detailed Report</h3>
+      <p class="text-gray-600 text-sm">Pillar breakdown with metric-level scores.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div class="card p-5">
+        <div class="font-semibold mb-2">Content</div>
+        <canvas id="contentChart" height="220"></canvas>
+      </div>
+      <div class="card p-5">
+        <div class="font-semibold mb-2">Authority</div>
+        <canvas id="authorityChart" height="220"></canvas>
+      </div>
+      <div class="card p-5">
+        <div class="font-semibold mb-2">Technical</div>
+        <canvas id="technicalChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Recommendations (optional simple list) -->
+    <div class="card p-6">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-xl font-bold">Recommendation Checklist</h3>
+          <p class="text-gray-600 text-sm">A quick set of best practices you can tick through.</p>
+        </div>
+      </div>
+      <ul id="recommendations" class="list-disc pl-6 mt-4 space-y-2 text-gray-800">
+        <li>Ensure exactly one H1 per page and clear subheadings (H2/H3).</li>
+        <li>Add or improve About, Contact, and Privacy Policy pages.</li>
+        <li>Link out to reputable sources (.gov, .edu, Wikipedia) when citing facts.</li>
+        <li>Improve readability: shorter sentences, simpler words, clear structure.</li>
+        <li>Strengthen E-E-A-T: author bios, dates, references, and credentials.</li>
+      </ul>
+    </div>
+  </section>
+
+  <script>
+    // -----------------------------
+    // State
+    // -----------------------------
+    let currentReportData = null;
+    let overallChartInstance = null;
+    let contentChart = null;
+    let authorityChart = null;
+    let technicalChart = null;
+
+    // API base: if opened via file://, default to localhost:8000
+    const API_BASE = (location.origin && location.origin.startsWith('http')) ? '' : 'http://localhost:8000';
+
+    // Insight database with friendly text and recommendations
+    const insightDatabase = {
+      readability: {
+        name: 'Readability',
+        desc: 'How easy the content is to read (Flesch Reading Ease).',
+        recs: {
+          good: 'Keep paragraphs short and maintain clear structure.',
+          ok: 'Simplify complex sentences and reduce jargon.',
+          poor: 'Rewrite for clarity, reduce sentence length, and use plain language.'
+        }
+      },
+      heading: {
+        name: 'Heading Structure',
+        desc: 'Exactly one H1 and logical H2/H3 hierarchy.',
+        recs: {
+          good: 'Maintain one H1 and a descriptive hierarchy.',
+          ok: 'Ensure the H1 is unique and headings are descriptive.',
+          poor: 'Add a single H1 and reorganize headings for hierarchy.'
+        }
+      },
+      outbound_quality: {
+        name: 'Outbound Link Quality',
+        desc: 'Proportion of external links to reputable sources.',
+        recs: {
+          good: 'Continue citing authoritative sources to support claims.',
+          ok: 'Add citations to recognized sources where claims are made.',
+          poor: 'Link to authoritative references (.gov, .edu, Wikipedia) throughout.'
+        }
+      },
+      trust_signals: {
+        name: 'Trust Signals',
+        desc: 'Presence of About, Contact, and Privacy Policy pages.',
+        recs: {
+          good: 'Keep trust pages updated and visible in navigation.',
+          ok: 'Add missing trust pages and link them in the footer.',
+          poor: 'Create About, Contact, and Privacy Policy pages immediately.'
+        }
+      },
+      domain_age: {
+        name: 'Domain Age',
+        desc: 'How long the domain has been registered.',
+        recs: {
+          good: 'Leverage domain tenure as a trust signal on key pages.',
+          ok: 'Highlight author expertise and references to bolster trust.',
+          poor: 'Amplify E-E-A-T signals: author bios, citations, and proof of expertise.'
+        }
+      }
+    };
+
+    // -----------------------------
+    // Core Flow
+    // -----------------------------
+    async function startAnalysis() {
+      const url = document.getElementById('urlInput').value.trim();
+      if (!url) {
+        alert('Please enter a URL to analyze.');
+        return;
+      }
+      document.getElementById('inputSection').classList.add('hidden');
+      document.getElementById('loadingSection').classList.remove('hidden');
+
+      try {
+        const res = await fetch((API_BASE || '') + '/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url })
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: res.statusText }));
+          throw new Error(err.error || 'Failed to analyze URL');
+        }
+        const data = await res.json();
+        displayReport(data, url);
+      } catch (e) {
+        console.error(e);
+        document.getElementById('loadingSection').classList.add('hidden');
+        document.getElementById('inputSection').classList.remove('hidden');
+        alert('Analysis failed: ' + e.message);
+      }
+    }
+
+    function displayReport(data, url) {
+      currentReportData = data;
+      document.getElementById('loadingSection').classList.add('hidden');
+      document.getElementById('reportSection').classList.remove('hidden');
+      document.getElementById('reportUrl').textContent = url;
+
+      renderOverallScoreChart(data.overallScore || 0);
+      renderPillarCharts(data.pillars || {});
+      generateDashboardInsights(data);
+    }
+
+    // -----------------------------
+    // Insights
+    // -----------------------------
+    function generateDashboardInsights(reportData) {
+      const allMetrics = [];
+      const pillars = reportData.pillars || {};
+      for (const key of Object.keys(pillars)) {
+        const p = pillars[key];
+        (p.metrics || []).forEach(m => allMetrics.push(m));
+      }
+      if (allMetrics.length === 0) return;
+
+      allMetrics.sort((a, b) => b.value - a.value);
+      const best = allMetrics[0];
+      const worst = allMetrics[allMetrics.length - 1];
+
+      const bestMeta = insightDatabase[best.id] || { name: best.id, desc: '', recs: {} };
+      const worstMeta = insightDatabase[worst.id] || { name: worst.id, desc: '', recs: {} };
+
+      // Choose recommendation tone by score tiers
+      const toneFor = (v) => v >= 80 ? 'good' : v >= 50 ? 'ok' : 'poor';
+
+      document.getElementById('topStrengthLabel').textContent = `${bestMeta.name} (${best.value})`;
+      document.getElementById('topStrengthDesc').textContent = bestMeta.recs[toneFor(best.value)] || bestMeta.desc;
+
+      document.getElementById('topWeaknessLabel').textContent = `${worstMeta.name} (${worst.value})`;
+      document.getElementById('topWeaknessDesc').textContent = worstMeta.recs[toneFor(worst.value)] || worstMeta.desc;
+
+      // Priority mirrors the worst metric with a stronger prompt
+      document.getElementById('topPriorityLabel').textContent = `Improve ${worstMeta.name}`;
+      document.getElementById('topPriorityDesc').textContent = `Focus on "${worstMeta.name}" first. ${worstMeta.recs['poor'] || ''}`;
+    }
+
+    // -----------------------------
+    // Charts
+    // -----------------------------
+    function renderOverallScoreChart(score) {
+      const ctx = document.getElementById('overallChart').getContext('2d');
+      if (overallChartInstance) overallChartInstance.destroy();
+      overallChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Score', 'Remaining'],
+          datasets: [{
+            data: [score, Math.max(0, 100 - score)],
+            backgroundColor: ['#4f46e5', '#e5e7eb'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          cutout: '70%',
+          plugins: {
+            legend: { display: false },
+            tooltip: { enabled: false },
+          }
+        }
+      });
+
+      // Center label
+      setTimeout(() => {
+        const canvas = document.getElementById('overallChart');
+        const rect = canvas.getBoundingClientRect();
+        const container = canvas.parentElement;
+        let label = container.querySelector('.center-label');
+        if (!label) {
+          label = document.createElement('div');
+          label.className = 'center-label absolute text-center w-full';
+          container.style.position = 'relative';
+          container.appendChild(label);
+        }
+        label.style.position = 'absolute';
+        label.style.top = '50%';
+        label.style.left = '50%';
+        label.style.transform = 'translate(-50%, -50%)';
+        label.innerHTML = `<div class="text-4xl font-extrabold text-gray-900">${score}</div><div class="text-xs uppercase tracking-wider text-gray-500">Overall</div>`;
+      }, 0);
+    }
+
+    function renderHorizontalBarChart(canvasId, metrics = []) {
+      const ctx = document.getElementById(canvasId).getContext('2d');
+      const labels = metrics.map(m => m.label);
+      const values = metrics.map(m => m.value);
+      const colors = values.map(v => v >= 80 ? '#16a34a' : v >= 50 ? '#f59e0b' : '#dc2626');
+
+      return new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Score',
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 0
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          scales: {
+            x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 20 } },
+            y: { beginAtZero: true }
+          },
+          plugins: {
+            legend: { display: false },
+          }
+        }
+      });
+    }
+
+    function renderPillarCharts(pillars) {
+      if (contentChart) contentChart.destroy();
+      if (authorityChart) authorityChart.destroy();
+      if (technicalChart) technicalChart.destroy();
+
+      contentChart = renderHorizontalBarChart('contentChart', (pillars.content && pillars.content.metrics) || []);
+      authorityChart = renderHorizontalBarChart('authorityChart', (pillars.authority && pillars.authority.metrics) || []);
+      technicalChart = renderHorizontalBarChart('technicalChart', (pillars.technical && pillars.technical.metrics) || []);
+    }
+
+    // -----------------------------
+    // Gemini API Integration
+    // -----------------------------
+    async function generateAIPlan() {
+      if (!currentReportData) {
+        alert('Please run an analysis first.');
+        return;
+      }
+      const apiKeyInput = document.getElementById('geminiKey');
+      const apiKey = (apiKeyInput && apiKeyInput.value.trim()) || '';
+      if (!apiKey) {
+        alert('Please enter your Gemini API key.');
+        return;
+      }
+
+      document.getElementById('aiLoading').classList.remove('hidden');
+      document.getElementById('aiResult').innerHTML = '';
+
+      const { overallScore, pillars } = currentReportData;
+      const prompt = `You are an expert SEO strategist. Create a prioritized, actionable plan to improve the following GEO Analyzer results.\n\nOverall Score: ${overallScore}\nContent Score: ${(pillars.content && pillars.content.score) || 0}\n - Metrics: ${(pillars.content && JSON.stringify(pillars.content.metrics)) || '[]'}\nAuthority Score: ${(pillars.authority && pillars.authority.score) || 0}\n - Metrics: ${(pillars.authority && JSON.stringify(pillars.authority.metrics)) || '[]'}\nTechnical Score: ${(pillars.technical && pillars.technical.score) || 0}\n - Metrics: ${(pillars.technical && JSON.stringify(pillars.technical.metrics)) || '[]'}\n\nOutput a concise checklist grouped by Content, Authority, and Technical, with impact and effort estimates, using markdown. Include 30/60/90-day phased milestones.`;
+
+      try {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=' + encodeURIComponent(apiKey), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }]
+          })
+        });
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error('Gemini API error: ' + txt);
+        }
+        const json = await res.json();
+        const text = (json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text) || 'No response';
+        document.getElementById('aiResult').innerHTML = markdownToBasicHtml(text);
+      } catch (e) {
+        console.error(e);
+        document.getElementById('aiResult').innerHTML = `<div class="text-rose-700">${e.message}</div>`;
+      } finally {
+        document.getElementById('aiLoading').classList.add('hidden');
+      }
+    }
+
+    // Very small markdown -> HTML converter for basic formatting
+    function markdownToBasicHtml(md) {
+      if (!md) return '';
+      let html = md;
+      html = html.replace(/^###\s+(.*)$/gm, '<h3 class="text-lg font-bold mt-4">$1</h3>');
+      html = html.replace(/^##\s+(.*)$/gm, '<h2 class="text-xl font-bold mt-6">$1</h2>');
+      html = html.replace(/^#\s+(.*)$/gm, '<h1 class="text-2xl font-bold mt-8">$1</h1>');
+      html = html.replace(/^-\s+(.*)$/gm, '<li>$1</li>');
+      html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+      // Wrap loose list items in <ul>
+      html = html.replace(/(<li>.*<\/li>)/gs, '<ul class="list-disc pl-6 space-y-1">$1</ul>');
+      // Convert line breaks to paragraphs
+      html = html.replace(/\n\n+/g, '</p><p>');
+      html = '<p>' + html + '</p>';
+      return html;
+    }
+  </script>
+</body>
+</html>
